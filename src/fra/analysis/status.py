@@ -15,6 +15,7 @@ guess a status from incomplete inputs (DESIGN_PROMPT §9).
 from __future__ import annotations
 
 from dataclasses import dataclass
+from math import isfinite
 
 from fra.models import StockStatus
 
@@ -42,7 +43,8 @@ def classify_status(
 
     Ratios may be supplied directly (``*_direct``) when a source already reports
     B/B_MSY or F/F_MSY; otherwise they are derived from the raw value and its
-    reference point. Missing or non-positive reference points yield ``unknown``.
+    reference point. Non-finite or negative inputs and non-positive reference points
+    yield ``unknown`` for the affected ratio.
     """
     b_ratio = _ratio(biomass, b_msy, b_ratio_direct)
     f_ratio = _ratio(f_current, f_msy, f_ratio_direct)
@@ -81,7 +83,10 @@ def classify_status(
 
 def _ratio(value: float | None, reference: float | None, direct: float | None) -> float | None:
     if direct is not None:
-        return direct if direct >= 0 else None
-    if value is None or reference is None or reference <= 0:
+        return direct if isfinite(direct) and direct >= 0 else None
+    if value is None or not isfinite(value) or value < 0:
         return None
-    return value / reference
+    if reference is None or not isfinite(reference) or reference <= 0:
+        return None
+    ratio = value / reference
+    return ratio if isfinite(ratio) else None
